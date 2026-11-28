@@ -39,6 +39,12 @@ public final class UserService {
         }
     }
 
+    public Optional<User> findCurrent() {
+        synchronized (this) {
+            return readId().flatMap(users::findById);
+        }
+    }
+
     private UserAccount existing(UUID id) {
         return users.findById(id)
                 .map(user -> new UserAccount(user, false))

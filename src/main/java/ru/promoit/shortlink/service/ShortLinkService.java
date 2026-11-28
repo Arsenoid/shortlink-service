@@ -3,6 +3,7 @@ package ru.promoit.shortlink.service;
 import ru.promoit.shortlink.model.Notification;
 import ru.promoit.shortlink.model.NotificationType;
 import ru.promoit.shortlink.model.ShortLink;
+import ru.promoit.shortlink.model.User;
 import ru.promoit.shortlink.redirect.UrlRedirector;
 import ru.promoit.shortlink.repository.NotificationRepository;
 import ru.promoit.shortlink.repository.ShortLinkRepository;
@@ -12,7 +13,9 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class ShortLinkService {
@@ -113,6 +116,40 @@ public final class ShortLinkService {
         ShortLink updated = link.withClickLimit(clickLimit);
         links.save(updated);
         return updated;
+    }
+
+    public void delete(String codeOrShortUrl) {
+        String code = extractCode(codeOrShortUrl);
+        if (expired(code)) {
+            throw new IllegalStateException("Срок ссылки истёк. Создайте новую ссылку.");
+        }
+        UserAccount actor = users.current();
+        ShortLink link = links.findByCode(code)
+                .orElseThrow(() -> new IllegalArgumentException("Ссылка не найдена"));
+        if (!link.ownerId().equals(actor.user().id())) {
+            throw new AccessDeniedException("Удалять ссылку может только её владелец");
+        }
+        links.deleteByCode(code);
+    }
+
+    public List<ShortLink> listMine() {
+        expiration.removeExpired();
+        return users.findCurrent()
+                .map(user -> links.findByOwnerId(user.id()))
+                .orElse(List.of());
+    }
+
+    public List<Notification> readNewNotifications() {
+        expiration.removeExpired();
+        Optional<User> user = users.findCurrent();
+        if (user.isEmpty()) {
+            return List.of();
+        }
+        List<Notification> unread = notifications.findByUserId(user.get().id()).stream()
+                .filter(notification -> !notification.read())
+                .toList();
+        unread.forEach(notification -> notifications.save(notification.markRead()));
+        return unread;
     }
 
     public String shortUrl(ShortLink link) {
