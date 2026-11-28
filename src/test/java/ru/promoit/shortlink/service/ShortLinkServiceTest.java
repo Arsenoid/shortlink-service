@@ -3,6 +3,7 @@ package ru.promoit.shortlink.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ru.promoit.shortlink.repository.JsonDatabase;
+import ru.promoit.shortlink.repository.JsonNotificationRepository;
 import ru.promoit.shortlink.repository.JsonShortLinkRepository;
 import ru.promoit.shortlink.repository.JsonUserRepository;
 import ru.promoit.shortlink.repository.ShortLinkRepository;
@@ -93,7 +94,10 @@ class ShortLinkServiceTest {
         return new ShortLinkService(
                 new UserService(users, userIdFile, clock),
                 links,
+                new JsonNotificationRepository(database),
                 new ShortCodeGenerator(links),
+                uri -> {
+                },
                 TTL,
                 "clck.ru/",
                 clock
