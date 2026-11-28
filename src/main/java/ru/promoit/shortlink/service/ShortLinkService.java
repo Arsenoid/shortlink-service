@@ -20,6 +20,7 @@ public final class ShortLinkService {
     private final UserService users;
     private final ShortLinkRepository links;
     private final NotificationRepository notifications;
+    private final ExpirationService expiration;
     private final ShortCodeGenerator codes;
     private final UrlRedirector redirector;
     private final Duration ttl;
@@ -30,6 +31,7 @@ public final class ShortLinkService {
             UserService users,
             ShortLinkRepository links,
             NotificationRepository notifications,
+            ExpirationService expiration,
             ShortCodeGenerator codes,
             UrlRedirector redirector,
             Duration ttl,
@@ -39,6 +41,7 @@ public final class ShortLinkService {
         this.users = Objects.requireNonNull(users, "users");
         this.links = Objects.requireNonNull(links, "links");
         this.notifications = Objects.requireNonNull(notifications, "notifications");
+        this.expiration = Objects.requireNonNull(expiration, "expiration");
         this.codes = Objects.requireNonNull(codes, "codes");
         this.redirector = Objects.requireNonNull(redirector, "redirector");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -50,6 +53,7 @@ public final class ShortLinkService {
     }
 
     public CreatedLink create(String originalUrl, Integer clickLimit) {
+        expiration.removeExpired();
         String url = normalizeUrl(originalUrl);
         requireClickLimit(clickLimit);
         UserAccount account = users.current();
@@ -68,7 +72,12 @@ public final class ShortLinkService {
     }
 
     public ShortLink open(String codeOrShortUrl) {
-        ShortLink link = requireLink(codeOrShortUrl);
+        String code = extractCode(codeOrShortUrl);
+        if (expired(code)) {
+            throw new IllegalStateException("Срок ссылки истёк. Создайте новую ссылку.");
+        }
+        ShortLink link = links.findByCode(code)
+                .orElseThrow(() -> new IllegalArgumentException("Ссылка не найдена"));
         if (link.limitReached()) {
             throw new IllegalStateException("Лимит переходов исчерпан. Создайте новую ссылку.");
         }
@@ -91,8 +100,13 @@ public final class ShortLinkService {
 
     public ShortLink changeClickLimit(String codeOrShortUrl, Integer clickLimit) {
         requireClickLimit(clickLimit);
+        String code = extractCode(codeOrShortUrl);
+        if (expired(code)) {
+            throw new IllegalStateException("Срок ссылки истёк. Создайте новую ссылку.");
+        }
         UserAccount actor = users.current();
-        ShortLink link = requireLink(codeOrShortUrl);
+        ShortLink link = links.findByCode(code)
+                .orElseThrow(() -> new IllegalArgumentException("Ссылка не найдена"));
         if (!link.ownerId().equals(actor.user().id())) {
             throw new AccessDeniedException("Изменять лимит может только владелец ссылки");
         }
@@ -106,10 +120,8 @@ public final class ShortLinkService {
         return prefix + link.code();
     }
 
-    private ShortLink requireLink(String codeOrShortUrl) {
-        String code = extractCode(codeOrShortUrl);
-        return links.findByCode(code)
-                .orElseThrow(() -> new IllegalArgumentException("Ссылка не найдена"));
+    private boolean expired(String code) {
+        return expiration.removeExpired().stream().anyMatch(link -> link.code().equals(code));
     }
 
     private String extractCode(String raw) {

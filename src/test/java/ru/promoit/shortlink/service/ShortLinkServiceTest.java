@@ -6,6 +6,7 @@ import ru.promoit.shortlink.repository.JsonDatabase;
 import ru.promoit.shortlink.repository.JsonNotificationRepository;
 import ru.promoit.shortlink.repository.JsonShortLinkRepository;
 import ru.promoit.shortlink.repository.JsonUserRepository;
+import ru.promoit.shortlink.repository.NotificationRepository;
 import ru.promoit.shortlink.repository.ShortLinkRepository;
 import ru.promoit.shortlink.repository.UserRepository;
 import ru.promoit.shortlink.shortcode.ShortCodeGenerator;
@@ -91,10 +92,12 @@ class ShortLinkServiceTest {
         JsonDatabase database = new JsonDatabase(tempDir.resolve("store.json"));
         UserRepository users = new JsonUserRepository(database);
         ShortLinkRepository links = new JsonShortLinkRepository(database);
+        NotificationRepository notifications = new JsonNotificationRepository(database);
         return new ShortLinkService(
                 new UserService(users, userIdFile, clock),
                 links,
-                new JsonNotificationRepository(database),
+                notifications,
+                new ExpirationService(links, notifications, clock, "clck.ru/"),
                 new ShortCodeGenerator(links),
                 uri -> {
                 },

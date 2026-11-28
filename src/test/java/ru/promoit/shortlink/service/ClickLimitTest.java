@@ -107,11 +107,13 @@ class ClickLimitTest {
         JsonDatabase database = new JsonDatabase(tempDir.resolve("store.json"));
         UserRepository users = new JsonUserRepository(database);
         ShortLinkRepository linkRepository = new JsonShortLinkRepository(database);
+        NotificationRepository notifications = new JsonNotificationRepository(database);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         return new ShortLinkService(
                 new UserService(users, userIdFile, clock),
                 linkRepository,
-                new JsonNotificationRepository(database),
+                notifications,
+                new ExpirationService(linkRepository, notifications, clock, "clck.ru/"),
                 new ShortCodeGenerator(linkRepository),
                 redirector,
                 TTL,
