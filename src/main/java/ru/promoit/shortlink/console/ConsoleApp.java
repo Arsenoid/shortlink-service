@@ -31,6 +31,7 @@ public final class ConsoleApp {
     public void run() {
         out.println("Сервис коротких ссылок");
         out.println("Срок жизни ссылки: " + linkTtl);
+        out.println("Пример: пункт 1, адрес https://example.com, лимит 2.");
         while (running) {
             out.println();
             out.println("1. Создать ссылку");
